@@ -1,0 +1,24 @@
+kind = "mobile"
+previewPath = "/"
+title = "ServerPilot"
+description = "A full-featured mobile command center for managing multiple Ubuntu servers remotely. Includes real-time dashboard with system stats, interactive SSH terminal, file manager, Docker control, GitHub management, AI assistant powered by Groq, live monitoring, biometric authentication, and multi-server support."
+version = "1.0.0"
+id = "artifacts/server-pilot"
+router = "expo-domain"
+
+[[services]]
+name = "expo"
+ensurePreviewReachable = "/status"
+paths = [ "/" ]
+localPort = 18359
+
+[services.development]
+run = "pnpm --filter @workspace/server-pilot run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/server-pilot", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/server-pilot", "run", "serve" ]
+
+[services.env]
+PORT = "18359"
+BASE_PATH = "/"

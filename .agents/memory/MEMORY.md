@@ -1,0 +1,2 @@
+- [ServerPilot Expo dependency quirks](serverpilot-expo-deps.md) — several non-obvious version pins needed for the mobile app to bundle cleanly.
+- [Orval + Zod v3 integer types](orval-zod-integer.md) — `type: integer` in OpenAPI spec generates `z.int()` which only exists in Zod v4; use `type: number` instead.
