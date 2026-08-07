@@ -5,7 +5,6 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fetch as expoFetch } from 'expo/fetch';
 import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
 import { useServer } from '@/contexts/ServerContext';
@@ -104,7 +103,7 @@ export default function AIScreen() {
     setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50);
 
     try {
-      const resp = await expoFetch(`${BASE_URL}/api/openrouter/conversations/${convoId}/messages`, {
+      const resp = await fetch(`${BASE_URL}/api/openrouter/conversations/${convoId}/messages`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -117,20 +116,32 @@ export default function AIScreen() {
         }),
       });
 
-      const reader = (resp as any).body?.getReader?.();
-      if (!reader) throw new Error('Streaming not supported');
+      if (!resp.ok) {
+        const errText = await resp.text();
+        throw new Error(`Server error ${resp.status}: ${errText}`);
+      }
+
+      const reader = resp.body?.getReader();
+      if (!reader) throw new Error('Streaming not supported in this environment');
 
       const decoder = new TextDecoder();
       let accumulated = '';
+      let lineBuffer = '';
 
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-        const chunk = decoder.decode(value, { stream: true });
-        const lines = chunk.split('\n').filter(l => l.startsWith('data: '));
+
+        // Append chunk to line buffer and process complete lines
+        lineBuffer += decoder.decode(value, { stream: true });
+        const lines = lineBuffer.split('\n');
+        lineBuffer = lines.pop() ?? ''; // keep incomplete last line
+
         for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
           try {
             const data = JSON.parse(line.slice(6));
+            if (data.error) throw new Error(data.error);
             if (data.content) {
               accumulated += data.content;
               setMessages(prev => prev.map(m =>
@@ -138,12 +149,16 @@ export default function AIScreen() {
               ));
               setTimeout(() => listRef.current?.scrollToEnd({ animated: false }), 10);
             }
-          } catch { /* ignore parse errors */ }
+          } catch (parseErr: any) {
+            if (parseErr.message?.startsWith('Server error') || parseErr.message) {
+              throw parseErr;
+            }
+          }
         }
       }
     } catch (err: any) {
       setMessages(prev => prev.map(m =>
-        m.id === aiMsg.id ? { ...m, content: `Error: ${err.message}` } : m
+        m.id === aiMsg.id ? { ...m, content: `⚠️ ${err.message ?? 'Something went wrong'}` } : m
       ));
     } finally {
       setIsStreaming(false);

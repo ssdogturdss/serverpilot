@@ -2,8 +2,12 @@ import { Router, type IRouter } from "express";
 import { db, conversationsTable, messagesTable } from "@workspace/db";
 import { eq, asc } from "drizzle-orm";
 import { openrouter } from "@workspace/integrations-openrouter-ai";
+import { requireAuth } from "../../middlewares/auth.js";
 
 const router: IRouter = Router();
+
+// All openrouter routes require a valid JWT
+router.use("/openrouter", requireAuth);
 const MODEL = "meta-llama/llama-3.3-70b-instruct";
 
 // GET /api/openrouter/conversations
