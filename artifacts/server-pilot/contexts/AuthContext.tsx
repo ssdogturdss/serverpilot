@@ -14,6 +14,20 @@ setBaseUrl(BASE_URL);
 const TOKEN_KEY = 'serverpilot_jwt';
 const SETUP_KEY = 'serverpilot_setup_done';
 
+// expo-secure-store does not persist on web — fall back to AsyncStorage
+async function saveSecure(key: string, value: string) {
+  if (Platform.OS === 'web') return AsyncStorage.setItem(key, value);
+  return SecureStore.setItemAsync(key, value);
+}
+async function loadSecure(key: string): Promise<string | null> {
+  if (Platform.OS === 'web') return AsyncStorage.getItem(key);
+  return SecureStore.getItemAsync(key);
+}
+async function deleteSecure(key: string) {
+  if (Platform.OS === 'web') return AsyncStorage.removeItem(key);
+  return SecureStore.deleteItemAsync(key);
+}
+
 interface AuthContextType {
   isSetupDone: boolean;
   isAuthenticated: boolean;
@@ -49,14 +63,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setIsBiometricAvailable(hasHw && isEnrolled);
       }
 
-      // Check setup status
-      const setupDone = await AsyncStorage.getItem(SETUP_KEY);
-      if (setupDone === 'true') {
+      // Ask the API server whether setup has been done — more reliable than
+      // client-side storage which can be lost on hot-reload or tab close.
+      let serverSaysSetup = false;
+      try {
+        const statusResp = await fetch(`${BASE_URL}/api/auth/status`);
+        if (statusResp.ok) {
+          const statusData = await statusResp.json();
+          serverSaysSetup = !!statusData.isSetup;
+        }
+      } catch {
+        // Network error — fall back to cached AsyncStorage value
+        const setupDone = await AsyncStorage.getItem(SETUP_KEY);
+        serverSaysSetup = setupDone === 'true';
+      }
+
+      if (serverSaysSetup) {
         setIsSetupDone(true);
-        // Restore token from secure store
-        const stored = Platform.OS === 'web'
-          ? await SecureStore.getItemAsync(TOKEN_KEY)
-          : await SecureStore.getItemAsync(TOKEN_KEY);
+        // Persist the fact locally as a fast-path cache for next cold start
+        await AsyncStorage.setItem(SETUP_KEY, 'true');
+        // Restore JWT (web falls back to AsyncStorage since SecureStore doesn't persist there)
+        const stored = await loadSecure(TOKEN_KEY);
         if (stored) {
           setToken(stored);
           setAuthTokenGetter(() => stored);
@@ -70,7 +97,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const persistToken = async (t: string) => {
-    await SecureStore.setItemAsync(TOKEN_KEY, t);
+    await saveSecure(TOKEN_KEY, t);
     setToken(t);
     setAuthTokenGetter(() => t);
   };
@@ -125,7 +152,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
-    await SecureStore.deleteItemAsync(TOKEN_KEY);
+    await deleteSecure(TOKEN_KEY);
     setToken(null);
     setAuthTokenGetter(() => null);
   }, []);
