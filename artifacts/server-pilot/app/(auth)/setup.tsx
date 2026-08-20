@@ -37,9 +37,9 @@ export default function SetupScreen() {
       router.replace('/(app)/(tabs)/dashboard');
     } catch (err: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      // 409 = app already configured — send to login instead of showing an error
+      // Authentication is disabled, so route directly to the dashboard.
       if (err?.message?.includes('already') || err?.status === 409) {
-        router.replace('/(auth)/');
+        router.replace('/(app)/(tabs)/dashboard');
       } else {
         Alert.alert('Setup Failed', err.message ?? 'Could not set up the app');
       }

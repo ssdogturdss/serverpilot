@@ -1,18 +1,23 @@
 import OpenAI from "openai";
 
-if (!process.env.AI_INTEGRATIONS_OPENROUTER_BASE_URL) {
-  throw new Error(
-    "AI_INTEGRATIONS_OPENROUTER_BASE_URL must be set. Did you forget to provision the OpenRouter AI integration?",
-  );
+const DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
+
+export function isOpenRouterConfigured(): boolean {
+  return Boolean(process.env.OPENROUTER_API_KEY);
 }
 
-if (!process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY) {
-  throw new Error(
-    "AI_INTEGRATIONS_OPENROUTER_API_KEY must be set. Did you forget to provision the OpenRouter AI integration?",
-  );
-}
+export function createOpenRouterClient(): OpenAI {
+  const apiKey = process.env.OPENROUTER_API_KEY;
 
-export const openrouter = new OpenAI({
-  baseURL: process.env.AI_INTEGRATIONS_OPENROUTER_BASE_URL,
-  apiKey: process.env.AI_INTEGRATIONS_OPENROUTER_API_KEY,
-});
+  if (!apiKey) {
+    throw new Error(
+      "AI is not configured. Set OPENROUTER_API_KEY (available from " +
+        "https://openrouter.ai/keys) and restart the API server.",
+    );
+  }
+
+  return new OpenAI({
+    baseURL: process.env.OPENROUTER_BASE_URL ?? DEFAULT_BASE_URL,
+    apiKey,
+  });
+}

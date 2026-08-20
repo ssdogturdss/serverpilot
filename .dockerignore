@@ -1,0 +1,13 @@
+.git
+.agents
+.cache
+.expo
+.local
+node_modules
+**/node_modules
+**/dist
+**/.tsbuildinfo
+.env
+.env.*
+!.env.example
+attached_assets

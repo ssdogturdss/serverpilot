@@ -165,7 +165,7 @@ export default function DockerScreen() {
           </TouchableOpacity>
         </View>
       ) : (
-        <FlatList
+        <FlatList<DockerContainer | DockerImage>
           data={activeTab === 'containers' ? containers : images}
           keyExtractor={item => item.id}
           contentContainerStyle={{ padding: 16, paddingBottom: tabBarHeight + 16, gap: 0 }}

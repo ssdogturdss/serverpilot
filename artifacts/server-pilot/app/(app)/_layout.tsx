@@ -1,26 +1,8 @@
-import { Stack, Redirect } from 'expo-router';
-import { View, ActivityIndicator } from 'react-native';
+import { Stack } from 'expo-router';
 import { useColors } from '@/hooks/useColors';
-import { useAuth } from '@/contexts/AuthContext';
 
 export default function AppLayout() {
   const colors = useColors();
-  const { isAuthenticated, isLoading } = useAuth();
-
-  // Show spinner while auth state is being restored (e.g. on page reload)
-  if (isLoading) {
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background }}>
-        <ActivityIndicator color={colors.primary} />
-      </View>
-    );
-  }
-
-  // Redirect at render time — avoids the useEffect race where the layout
-  // mounts briefly before the new auth state from setup() has propagated.
-  if (!isAuthenticated) {
-    return <Redirect href="/(auth)/" />;
-  }
 
   return (
     <Stack

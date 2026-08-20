@@ -1,7 +1,10 @@
 import { Router, type IRouter } from "express";
 import { db, conversationsTable, messagesTable } from "@workspace/db";
 import { eq, asc } from "drizzle-orm";
-import { openrouter } from "@workspace/integrations-openrouter-ai";
+import {
+  createOpenRouterClient,
+  isOpenRouterConfigured,
+} from "@workspace/integrations-openrouter-ai";
 import { requireAuth } from "../../middlewares/auth.js";
 
 const router: IRouter = Router();
@@ -77,6 +80,14 @@ router.post("/openrouter/conversations/:id/messages", async (req, res): Promise<
     return;
   }
 
+  if (!isOpenRouterConfigured()) {
+    res.status(503).json({
+      error:
+        "AI is not configured. Set OPENROUTER_API_KEY on the API server and restart it.",
+    });
+    return;
+  }
+
   const [convo] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, id));
   if (!convo) {
     res.status(404).json({ error: "Conversation not found" });
@@ -105,6 +116,7 @@ router.post("/openrouter/conversations/:id/messages", async (req, res): Promise<
   let fullResponse = "";
 
   try {
+    const openrouter = createOpenRouterClient();
     const stream = await openrouter.chat.completions.create({
       model: MODEL,
       max_tokens: 8192,

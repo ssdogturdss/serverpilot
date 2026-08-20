@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
 import { useServer } from '@/contexts/ServerContext';
-import { useAuth } from '@/contexts/AuthContext';
+import { API_BASE_URL } from '@/contexts/AuthContext';
 import { ChatMessage } from '@/components/ChatMessage';
 import {
   useListOpenrouterConversations,
@@ -16,8 +16,6 @@ import {
   useListOpenrouterMessages,
   useDeleteOpenrouterConversation,
 } from '@workspace/api-client-react';
-
-const BASE_URL = `https://${process.env.EXPO_PUBLIC_DOMAIN ?? ''}`;
 
 interface LocalMessage {
   id: number;
@@ -39,7 +37,6 @@ export default function AIScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { activeServer } = useServer();
-  const { token } = useAuth();
   const [activeConvoId, setActiveConvoId] = useState<number | null>(null);
   const [messages, setMessages] = useState<LocalMessage[]>([]);
   const [input, setInput] = useState('');
@@ -51,7 +48,10 @@ export default function AIScreen() {
   const { data: conversations = [], refetch: refetchConvos } = useListOpenrouterConversations();
   const createConvoMutation = useCreateOpenrouterConversation();
   const { data: savedMessages } = useListOpenrouterMessages(activeConvoId!, {
-    query: { enabled: !!activeConvoId },
+    query: {
+      enabled: !!activeConvoId,
+      queryKey: ['openrouter-messages', activeConvoId],
+    },
   });
   const deleteConvoMutation = useDeleteOpenrouterConversation();
 
@@ -103,11 +103,10 @@ export default function AIScreen() {
     setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50);
 
     try {
-      const resp = await fetch(`${BASE_URL}/api/openrouter/conversations/${convoId}/messages`, {
+      const resp = await fetch(`${API_BASE_URL}/api/openrouter/conversations/${convoId}/messages`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           content: activeServer
@@ -163,7 +162,7 @@ export default function AIScreen() {
     } finally {
       setIsStreaming(false);
     }
-  }, [activeConvoId, isStreaming, token, activeServer]);
+  }, [activeConvoId, isStreaming, activeServer]);
 
   const selectConversation = (id: number) => {
     setActiveConvoId(id);
