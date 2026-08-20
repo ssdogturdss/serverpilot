@@ -1,0 +1,35 @@
+# Keep a short release-age window to reduce exposure to newly published
+# compromised dependencies while retaining normal cross-platform pnpm installs.
+minimumReleaseAge: 1440
+
+packages:
+  - artifacts/api-server
+  - artifacts/server-pilot
+  - lib/*
+  - lib/integrations/*
+  - scripts
+
+catalog:
+  '@tanstack/react-query': ^5.90.21
+  '@types/node': ^25.3.3
+  '@types/react': ^19.2.0
+  '@types/react-dom': ^19.2.0
+  drizzle-orm: ^0.45.2
+  react: 19.1.0
+  react-dom: 19.1.0
+  tsx: ^4.21.0
+  zod: ^3.25.76
+
+autoInstallPeers: false
+
+onlyBuiltDependencies:
+  - '@swc/core'
+  - cpu-features
+  - esbuild
+  - msw
+  - ssh2
+  - unrs-resolver
+
+overrides:
+  '@esbuild-kit/esm-loader': 'npm:tsx@^4.21.0'
+  esbuild: 0.27.3

@@ -1,0 +1,1298 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: ServerPilot API — remote Ubuntu server control center
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: auth
+    description: Authentication and API key management
+  - name: proxy
+    description: SSH proxy operations for remote server control
+  - name: audit
+    description: Audit log
+  - name: openrouter
+    description: OpenRouter AI chat operations
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /auth/status:
+    get:
+      operationId: getSetupStatus
+      tags: [auth]
+      summary: Check if app is set up
+      responses:
+        "200":
+          description: Setup status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupStatus"
+
+  /auth/setup:
+    post:
+      operationId: setupApp
+      tags: [auth]
+      summary: First-time app setup — creates master password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupInput"
+      responses:
+        "201":
+          description: Setup complete with JWT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResult"
+        "409":
+          description: App already set up
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login with master password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Login successful with JWT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResult"
+        "401":
+          description: Invalid credentials
+
+  /auth/me:
+    get:
+      operationId: getCurrentUser
+      tags: [auth]
+      summary: Get current authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /auth/apikeys:
+    get:
+      operationId: listApiKeys
+      tags: [auth]
+      summary: List all API keys
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of API keys
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApiKey"
+    post:
+      operationId: createApiKey
+      tags: [auth]
+      summary: Create a new API key
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApiKeyInput"
+      responses:
+        "201":
+          description: Created API key with plaintext value (shown once)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKeyCreated"
+
+  /auth/apikeys/{id}:
+    delete:
+      operationId: deleteApiKey
+      tags: [auth]
+      summary: Revoke an API key
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "204":
+          description: Revoked
+        "404":
+          description: Not found
+
+  /proxy/stats:
+    post:
+      operationId: getServerStats
+      tags: [proxy]
+      summary: Get system stats from remote server via SSH
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProxyRequest"
+      responses:
+        "200":
+          description: System statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServerStats"
+        "500":
+          description: SSH connection or command error
+
+  /proxy/command:
+    post:
+      operationId: executeCommand
+      tags: [proxy]
+      summary: Execute a shell command on remote server
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommandInput"
+      responses:
+        "200":
+          description: Command result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandResult"
+
+  /proxy/history:
+    get:
+      operationId: getCommandHistory
+      tags: [proxy]
+      summary: Get stored command history
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: serverId
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Command history entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CommandHistoryEntry"
+
+  /proxy/files/list:
+    post:
+      operationId: listFiles
+      tags: [proxy]
+      summary: List files and directories on remote server
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FileListInput"
+      responses:
+        "200":
+          description: Directory listing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileListResult"
+
+  /proxy/files/delete:
+    post:
+      operationId: deleteFile
+      tags: [proxy]
+      summary: Delete a file or directory on remote server
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FileDeleteInput"
+      responses:
+        "200":
+          description: Deleted successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResult"
+
+  /proxy/files/rename:
+    post:
+      operationId: renameFile
+      tags: [proxy]
+      summary: Rename or move a file on remote server
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FileRenameInput"
+      responses:
+        "200":
+          description: Renamed successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResult"
+
+  /proxy/files/mkdir:
+    post:
+      operationId: createDirectory
+      tags: [proxy]
+      summary: Create a directory on remote server
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MkdirInput"
+      responses:
+        "200":
+          description: Directory created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResult"
+
+  /proxy/docker/containers:
+    post:
+      operationId: listDockerContainers
+      tags: [proxy]
+      summary: List all Docker containers on remote server
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProxyRequest"
+      responses:
+        "200":
+          description: Container list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DockerContainer"
+
+  /proxy/docker/action:
+    post:
+      operationId: dockerContainerAction
+      tags: [proxy]
+      summary: Perform an action on a Docker container
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DockerActionInput"
+      responses:
+        "200":
+          description: Action completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResult"
+
+  /proxy/docker/logs:
+    post:
+      operationId: getDockerLogs
+      tags: [proxy]
+      summary: Get logs from a Docker container
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DockerLogsInput"
+      responses:
+        "200":
+          description: Container logs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DockerLogsResult"
+
+  /proxy/docker/images:
+    post:
+      operationId: listDockerImages
+      tags: [proxy]
+      summary: List Docker images on remote server
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProxyRequest"
+      responses:
+        "200":
+          description: Docker images
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DockerImage"
+
+  /proxy/github/status:
+    post:
+      operationId: getGitStatus
+      tags: [proxy]
+      summary: Get git status in a directory on remote server
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GitPathInput"
+      responses:
+        "200":
+          description: Git status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GitStatusResult"
+
+  /proxy/github/clone:
+    post:
+      operationId: gitClone
+      tags: [proxy]
+      summary: Clone a git repository on remote server
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GitCloneInput"
+      responses:
+        "200":
+          description: Clone result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandResult"
+
+  /proxy/github/pull:
+    post:
+      operationId: gitPull
+      tags: [proxy]
+      summary: Git pull in a directory on remote server
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GitPathInput"
+      responses:
+        "200":
+          description: Pull result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandResult"
+
+  /proxy/github/commit:
+    post:
+      operationId: gitCommit
+      tags: [proxy]
+      summary: Git add and commit in a directory on remote server
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GitCommitInput"
+      responses:
+        "200":
+          description: Commit result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandResult"
+
+  /proxy/github/push:
+    post:
+      operationId: gitPush
+      tags: [proxy]
+      summary: Git push in a directory on remote server
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GitPathInput"
+      responses:
+        "200":
+          description: Push result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandResult"
+
+  /proxy/processes:
+    post:
+      operationId: listProcesses
+      tags: [proxy]
+      summary: List running processes on remote server
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProxyRequest"
+      responses:
+        "200":
+          description: Process list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProcessInfo"
+
+  /proxy/network:
+    post:
+      operationId: getNetworkInfo
+      tags: [proxy]
+      summary: Get network stats from remote server
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProxyRequest"
+      responses:
+        "200":
+          description: Network information
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NetworkInfo"
+
+  /proxy/logs:
+    post:
+      operationId: getSystemLogs
+      tags: [proxy]
+      summary: Get system logs from remote server
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogsInput"
+      responses:
+        "200":
+          description: System logs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LogsResult"
+
+  /audit:
+    get:
+      operationId: listAuditLog
+      tags: [audit]
+      summary: List audit log entries
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Audit log entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditEntry"
+
+  /openrouter/conversations:
+    get:
+      operationId: listOpenrouterConversations
+      tags: [openrouter]
+      summary: List all conversations
+      responses:
+        "200":
+          description: List of conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OpenrouterConversation"
+    post:
+      operationId: createOpenrouterConversation
+      tags: [openrouter]
+      summary: Create a new conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenrouterConversationInput"
+      responses:
+        "201":
+          description: Created conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenrouterConversation"
+
+  /openrouter/conversations/{id}:
+    get:
+      operationId: getOpenrouterConversation
+      tags: [openrouter]
+      summary: Get conversation with messages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Conversation with messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenrouterConversationWithMessages"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenrouterError"
+    delete:
+      operationId: deleteOpenrouterConversation
+      tags: [openrouter]
+      summary: Delete a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenrouterError"
+
+  /openrouter/conversations/{id}/messages:
+    get:
+      operationId: listOpenrouterMessages
+      tags: [openrouter]
+      summary: List messages in a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: List of messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OpenrouterMessage"
+    post:
+      operationId: sendOpenrouterMessage
+      tags: [openrouter]
+      summary: Send a message and receive streaming AI response
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenrouterMessageInput"
+      responses:
+        "200":
+          description: SSE stream of AI response
+          content:
+            text/event-stream: {}
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required: [status]
+
+    SetupStatus:
+      type: object
+      properties:
+        isSetup:
+          type: boolean
+      required: [isSetup]
+
+    SetupInput:
+      type: object
+      properties:
+        password:
+          type: string
+          minLength: 6
+      required: [password]
+
+    LoginInput:
+      type: object
+      properties:
+        password:
+          type: string
+      required: [password]
+
+    AuthResult:
+      type: object
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+      required: [token, user]
+
+    User:
+      type: object
+      properties:
+        id:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, createdAt]
+
+    ApiKey:
+      type: object
+      properties:
+        id:
+          type: number
+        name:
+          type: string
+        preview:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, name, preview, createdAt]
+
+    ApiKeyInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+      required: [name]
+
+    ApiKeyCreated:
+      type: object
+      properties:
+        id:
+          type: number
+        name:
+          type: string
+        key:
+          type: string
+        preview:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, name, key, preview, createdAt]
+
+    SshConfig:
+      type: object
+      properties:
+        host:
+          type: string
+        port:
+          type: number
+        username:
+          type: string
+        authType:
+          type: string
+          enum: [password, key]
+        password:
+          type: ["string", "null"]
+        privateKey:
+          type: ["string", "null"]
+      required: [host, port, username, authType]
+
+    ProxyRequest:
+      type: object
+      properties:
+        ssh:
+          $ref: "#/components/schemas/SshConfig"
+        serverId:
+          type: ["string", "null"]
+      required: [ssh]
+
+    ServerStats:
+      type: object
+      properties:
+        cpu:
+          type: number
+        memory:
+          $ref: "#/components/schemas/MemoryStats"
+        disk:
+          $ref: "#/components/schemas/DiskStats"
+        uptime:
+          type: number
+        temperature:
+          type: ["number", "null"]
+        loadAvg:
+          type: array
+          items:
+            type: number
+        hostname:
+          type: string
+        os:
+          type: string
+        networkRx:
+          type: number
+        networkTx:
+          type: number
+      required: [cpu, memory, disk, uptime, loadAvg, hostname, os, networkRx, networkTx]
+
+    MemoryStats:
+      type: object
+      properties:
+        total:
+          type: number
+        used:
+          type: number
+        free:
+          type: number
+        percent:
+          type: number
+      required: [total, used, free, percent]
+
+    DiskStats:
+      type: object
+      properties:
+        total:
+          type: number
+        used:
+          type: number
+        free:
+          type: number
+        percent:
+          type: number
+      required: [total, used, free, percent]
+
+    CommandInput:
+      type: object
+      properties:
+        ssh:
+          $ref: "#/components/schemas/SshConfig"
+        serverId:
+          type: ["string", "null"]
+        command:
+          type: string
+        cwd:
+          type: ["string", "null"]
+      required: [ssh, command]
+
+    CommandResult:
+      type: object
+      properties:
+        stdout:
+          type: string
+        stderr:
+          type: string
+        exitCode:
+          type: number
+      required: [stdout, stderr, exitCode]
+
+    CommandHistoryEntry:
+      type: object
+      properties:
+        id:
+          type: number
+        serverId:
+          type: ["string", "null"]
+        command:
+          type: string
+        output:
+          type: string
+        exitCode:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, command, output, exitCode, createdAt]
+
+    FileListInput:
+      type: object
+      properties:
+        ssh:
+          $ref: "#/components/schemas/SshConfig"
+        serverId:
+          type: ["string", "null"]
+        path:
+          type: string
+      required: [ssh, path]
+
+    FileEntry:
+      type: object
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+        type:
+          type: string
+          enum: [file, directory, symlink, other]
+        size:
+          type: number
+        permissions:
+          type: string
+        modifiedAt:
+          type: string
+        owner:
+          type: string
+      required: [name, path, type, size, permissions, modifiedAt, owner]
+
+    FileListResult:
+      type: object
+      properties:
+        path:
+          type: string
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/FileEntry"
+      required: [path, entries]
+
+    FileDeleteInput:
+      type: object
+      properties:
+        ssh:
+          $ref: "#/components/schemas/SshConfig"
+        serverId:
+          type: ["string", "null"]
+        path:
+          type: string
+        recursive:
+          type: boolean
+      required: [ssh, path]
+
+    FileRenameInput:
+      type: object
+      properties:
+        ssh:
+          $ref: "#/components/schemas/SshConfig"
+        serverId:
+          type: ["string", "null"]
+        oldPath:
+          type: string
+        newPath:
+          type: string
+      required: [ssh, oldPath, newPath]
+
+    MkdirInput:
+      type: object
+      properties:
+        ssh:
+          $ref: "#/components/schemas/SshConfig"
+        serverId:
+          type: ["string", "null"]
+        path:
+          type: string
+      required: [ssh, path]
+
+    SuccessResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: ["string", "null"]
+      required: [success]
+
+    DockerContainer:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        image:
+          type: string
+        status:
+          type: string
+        state:
+          type: string
+        ports:
+          type: string
+        createdAt:
+          type: string
+      required: [id, name, image, status, state, ports, createdAt]
+
+    DockerActionInput:
+      type: object
+      properties:
+        ssh:
+          $ref: "#/components/schemas/SshConfig"
+        serverId:
+          type: ["string", "null"]
+        containerId:
+          type: string
+        action:
+          type: string
+          enum: [start, stop, restart, remove]
+      required: [ssh, containerId, action]
+
+    DockerLogsInput:
+      type: object
+      properties:
+        ssh:
+          $ref: "#/components/schemas/SshConfig"
+        serverId:
+          type: ["string", "null"]
+        containerId:
+          type: string
+        lines:
+          type: number
+      required: [ssh, containerId]
+
+    DockerLogsResult:
+      type: object
+      properties:
+        logs:
+          type: string
+        containerId:
+          type: string
+      required: [logs, containerId]
+
+    DockerImage:
+      type: object
+      properties:
+        id:
+          type: string
+        repository:
+          type: string
+        tag:
+          type: string
+        size:
+          type: string
+        createdAt:
+          type: string
+      required: [id, repository, tag, size, createdAt]
+
+    GitPathInput:
+      type: object
+      properties:
+        ssh:
+          $ref: "#/components/schemas/SshConfig"
+        serverId:
+          type: ["string", "null"]
+        path:
+          type: string
+      required: [ssh, path]
+
+    GitCloneInput:
+      type: object
+      properties:
+        ssh:
+          $ref: "#/components/schemas/SshConfig"
+        serverId:
+          type: ["string", "null"]
+        repoUrl:
+          type: string
+        targetPath:
+          type: string
+        branch:
+          type: ["string", "null"]
+      required: [ssh, repoUrl, targetPath]
+
+    GitCommitInput:
+      type: object
+      properties:
+        ssh:
+          $ref: "#/components/schemas/SshConfig"
+        serverId:
+          type: ["string", "null"]
+        path:
+          type: string
+        message:
+          type: string
+      required: [ssh, path, message]
+
+    GitStatusResult:
+      type: object
+      properties:
+        output:
+          type: string
+        branch:
+          type: string
+        modified:
+          type: array
+          items:
+            type: string
+        untracked:
+          type: array
+          items:
+            type: string
+        staged:
+          type: array
+          items:
+            type: string
+        ahead:
+          type: number
+        behind:
+          type: number
+      required: [output, branch, modified, untracked, staged, ahead, behind]
+
+    ProcessInfo:
+      type: object
+      properties:
+        pid:
+          type: string
+        user:
+          type: string
+        cpu:
+          type: string
+        memory:
+          type: string
+        command:
+          type: string
+        status:
+          type: string
+      required: [pid, user, cpu, memory, command, status]
+
+    NetworkInterface:
+      type: object
+      properties:
+        name:
+          type: string
+        ipAddress:
+          type: string
+        rxBytes:
+          type: number
+        txBytes:
+          type: number
+      required: [name, ipAddress, rxBytes, txBytes]
+
+    NetworkInfo:
+      type: object
+      properties:
+        interfaces:
+          type: array
+          items:
+            $ref: "#/components/schemas/NetworkInterface"
+        totalRx:
+          type: number
+        totalTx:
+          type: number
+      required: [interfaces, totalRx, totalTx]
+
+    LogsInput:
+      type: object
+      properties:
+        ssh:
+          $ref: "#/components/schemas/SshConfig"
+        serverId:
+          type: ["string", "null"]
+        source:
+          type: string
+          enum: [syslog, auth, nginx, docker, kern]
+        lines:
+          type: number
+      required: [ssh, source]
+
+    LogsResult:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            type: string
+        source:
+          type: string
+      required: [lines, source]
+
+    AuditEntry:
+      type: object
+      properties:
+        id:
+          type: number
+        action:
+          type: string
+        serverId:
+          type: ["string", "null"]
+        details:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, action, createdAt]
+
+    OpenrouterConversation:
+      type: object
+      properties:
+        id:
+          type: number
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, title, createdAt]
+
+    OpenrouterMessage:
+      type: object
+      properties:
+        id:
+          type: number
+        conversationId:
+          type: number
+        role:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, conversationId, role, content, createdAt]
+
+    OpenrouterConversationInput:
+      type: object
+      properties:
+        title:
+          type: string
+      required: [title]
+
+    OpenrouterMessageInput:
+      type: object
+      properties:
+        content:
+          type: string
+      required: [content]
+
+    OpenrouterConversationWithMessages:
+      type: object
+      properties:
+        id:
+          type: number
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpenrouterMessage"
+      required: [id, title, createdAt, messages]
+
+    OpenrouterError:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]

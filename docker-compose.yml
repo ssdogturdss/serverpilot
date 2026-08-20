@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: serverpilot
+      POSTGRES_USER: serverpilot
+      POSTGRES_PASSWORD: serverpilot
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U serverpilot -d serverpilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build:
+      context: .
+      target: build
+    environment:
+      DATABASE_URL: postgresql://serverpilot:serverpilot@db:5432/serverpilot
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["pnpm", "--filter", "@workspace/db", "run", "migrate"]
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      target: runtime
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATABASE_URL: postgresql://serverpilot:serverpilot@db:5432/serverpilot
+      CORS_ORIGIN: http://localhost:8081
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "3000:3000"
+
+volumes:
+  postgres-data:
