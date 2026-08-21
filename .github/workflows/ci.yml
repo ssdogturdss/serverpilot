@@ -1,3 +1,4 @@
+# This workflow runs entirely on GitHub Actions and does not require Replit.
 name: Continuous Integration
 
 on:
