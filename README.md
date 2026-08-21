@@ -1,4 +1,4 @@
-# ServerPilot
+# ServerPilot [![Continuous Integration](https://github.com/ssdogturdss/serverpilot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ssdogturdss/serverpilot/actions/workflows/ci.yml)
 
 ServerPilot is an Expo mobile/web control center for Ubuntu servers. Its Express API connects to configured hosts over SSH and provides server metrics, terminal commands, file browsing, Docker operations, Git actions, process/network/log views, and an optional OpenRouter-powered assistant.
 
@@ -44,6 +44,15 @@ Set `DATABASE_URL` and `EXPO_PUBLIC_API_URL` for your environment. For physical 
 | `OPENROUTER_BASE_URL` | Optional | OpenRouter-compatible API base; defaults to the official OpenRouter endpoint |
 
 `OPENROUTER_API_KEY` is optional: all non-AI functionality and `/api/healthz` remain available without it. The AI message endpoint returns HTTP 503 with configuration instructions until a key is provided.
+
+## Repository publishing access
+
+Publish repository files with a fine-grained GitHub personal access token that is limited to the `ssdogturdss/serverpilot` repository. It needs only these repository permissions:
+
+- **Contents:** Read and write
+- **Workflows:** Read and write
+
+Store that token as `FINE_GITHUB_API_KEY`. Do not use a broad, account-wide GitHub token for publishing this repository.
 
 ## Development
 
